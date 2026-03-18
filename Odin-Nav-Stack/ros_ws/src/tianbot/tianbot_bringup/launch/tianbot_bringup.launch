@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+
+<launch>
+    <!-- <include file="$(find tianbot_description)/launch/description.launch" /> -->
+        <include file="$(find tianbot_bringup)/launch/base.launch" >
+            <!-- 避免额外发布 odom->base_footprint/base_link，使用 Odin 驱动的 odom->odin1_base_link -->
+            <arg name="base_frame" value="odin1_base_link"/>
+            <arg name="publish_tf" value="false"/>
+        </include>
+    <!-- <include file="$(find tianbot_bringup)/launch/lidar.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/rgbd_camera.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/usb_cam.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/gps.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/led.launch" />1 -->
+    <!-- odin驱动 -->
+    <include file="$(find odin_ros_driver)/launch_ROS1/odin1_ros1.launch" />
+
+
+    <!-- navigation_planner -->
+    <!-- <include file="$(find navigation_planner)/launch/navigation_planner.launch" /> -->
+
+
+</launch>
