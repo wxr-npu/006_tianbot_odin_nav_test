@@ -62,19 +62,23 @@ void *Serial::serial_recv(void *p)
     Serial *pThis = (Serial *)p;
     usleep(100000);
 
+    // 初始化 select 的读集合。
     FD_ZERO(&rfds);
     FD_SET(pThis->fd_, &rfds);
 
     while (pThis->running_)
     {
+        // 清空接收缓冲区。
         memset(recvbuff, 0, sizeof(recvbuff));
+        // 阻塞等待串口可读。
         select(pThis->fd_ + 1, &rfds, NULL, NULL, NULL);
-
+        // 读取串口数据。
         recvlen = read(pThis->fd_, recvbuff, sizeof(recvbuff));
         if (recvlen <= 0)
         {
             continue;
         }
+        // 将接收到的原始字节流上抛给上层协议解析。
         pThis->recv_cb_(recvbuff, recvlen);
     }
     return NULL;
@@ -97,7 +101,7 @@ bool Serial::config(int speed, int flow_ctrl, int databits, int stopbits,
         return false;
     }
 
-    //设置串口输入波特率和输出波特率 /i o 入和出
+    // 设置串口输入/输出波特率。
     for (i = 0; i < sizeof(speed_arr) / sizeof(int); i++)
     {
         if (speed == name_arr[i])
@@ -107,12 +111,12 @@ bool Serial::config(int speed, int flow_ctrl, int databits, int stopbits,
         }
     }
 
-    //修改控制模式，保证程序不会占用串口
+    // 本地模式：忽略 modem 控制线，避免进程被串口状态阻塞。
     options.c_cflag |= CLOCAL;
-    //修改控制模式，使得能够从串口中读取输入数据
+    // 使能接收。
     options.c_cflag |= CREAD;
 
-    //设置数据流控制
+    // 设置数据流控制。
     switch (flow_ctrl)
     {
     case 0: //不使用流控制
@@ -128,7 +132,7 @@ bool Serial::config(int speed, int flow_ctrl, int databits, int stopbits,
         fprintf(stderr, "Unsupported flow ctrl\n");
         return false;
     }
-    //设置数据位
+    // 设置数据位。
     options.c_cflag &= ~CSIZE; //屏蔽其他标志位
     switch (databits)
     {
@@ -148,7 +152,7 @@ bool Serial::config(int speed, int flow_ctrl, int databits, int stopbits,
         fprintf(stderr, "Unsupported data size\n");
         return false;
     }
-    //设置校验位
+    // 设置校验位。
     switch (parity)
     {
     case 'n':
@@ -176,7 +180,7 @@ bool Serial::config(int speed, int flow_ctrl, int databits, int stopbits,
         fprintf(stderr, "Unsupported parity\n");
         return false;
     }
-    // 设置停止位
+    // 设置停止位。
     switch (stopbits)
     {
     case 1:
@@ -190,17 +194,18 @@ bool Serial::config(int speed, int flow_ctrl, int databits, int stopbits,
         return false;
     }
 
-    //修改输出模式，原始数据输出
+    // 原始输出模式。
     options.c_oflag &= ~OPOST;
 
+    // 非规范模式（按字节流处理，不走行编辑）。
     options.c_lflag |= ~(ICANON | ECHOE | ECHO | ISIG);
     //(ICANON | ECHO | ECHOE);
 
-    //设置等待时间和最小接收字符
+    // 设置读取超时和最小接收字符数。
     options.c_cc[VTIME] = 1; /* 读取一个字符等待1*(1/10)s */
     options.c_cc[VMIN] = 1;  /* 读取字符的最少个数为1 */
 
-    //如果发生数据溢出，接收数据，但是不再读取
+    // 清空输入缓冲，避免历史残留数据影响首帧解析。
     tcflush(fd_, TCIFLUSH);
 
     //激活配置 (将修改后的termios数据设置到串口中）
@@ -219,7 +224,7 @@ bool Serial::open(const char *device, int rate, int flow_ctrl, int databits,
     pthread_attr_t attr;
     recv_thread_ = 0;
 
-    //句柄检查
+    // 参数检查。
     if (NULL == device || NULL == cb)
     {
         DBG_LOG_ERROR("NULL == device || NULL == recv_callback");
@@ -228,13 +233,14 @@ bool Serial::open(const char *device, int rate, int flow_ctrl, int databits,
 
     recv_cb_ = cb;
 
-    //打开设备
+    // 打开串口设备。
     fd_ = ::open(device, O_RDWR | O_NOCTTY);
     if (fd_ < 0)
     {
         return false;
     }
 
+    // 文件锁防止多进程重复占用同一串口。
     if (flock(fd_, LOCK_EX | LOCK_NB) != 0)
     {
         DBG_LOG_ERROR("serial %s already opened", device);
@@ -242,14 +248,14 @@ bool Serial::open(const char *device, int rate, int flow_ctrl, int databits,
         goto error;
     }
 
-    //设定属性
+    // 配置串口属性。
     if (config(rate, flow_ctrl, databits, stopbits, parity) == false)
     {
         goto error;
     }
     running_ = 1;
 
-    //创建线程，接收数据
+    // 创建后台接收线程。
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED); //分离属性
     ret = pthread_create(&recv_thread_, &attr, serial_recv, this);
@@ -262,6 +268,7 @@ bool Serial::open(const char *device, int rate, int flow_ctrl, int databits,
     return true;
 
 error:
+    // 失败路径统一回收资源。
     running_ = 0;
     if (fd_ > 0)
     {
@@ -283,13 +290,14 @@ int Serial::send(uint8_t *data, int len)
         return -1;
     }
 
-    //反复发送，直到全部发完
+    // 反复写入直到发送完整个缓冲区。
     while (sended_len != len)
     {
         int retlen = 0;
         retlen = write(fd_, data + sended_len, len - sended_len);
         if (retlen < 0)
         {
+            // 发送异常时关闭串口，交由上层执行重连。
             close();
             return -1;
         }
@@ -301,6 +309,7 @@ int Serial::send(uint8_t *data, int len)
 
 void Serial::close(void)
 {
+    // 先停线程标志，再关闭 fd。
     running_ = 0;
     if (fd_ > 0)
     {

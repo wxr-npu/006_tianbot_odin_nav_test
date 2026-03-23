@@ -145,7 +145,7 @@ typedef struct  {
     int count = 0;
     std::mutex fps_mutex;
 } fpsHandle;
-
+// 初始化 
 void update_count(fpsHandle* handle) {
     struct timespec now;
     std::lock_guard<std::mutex> lock(handle->fps_mutex);
@@ -157,7 +157,7 @@ void update_count(fpsHandle* handle) {
     }
     handle->count++;
 }
-
+// 计算FPS
 double cal_fps(fpsHandle* handle, const char* name, bool print = false) 
 {
     std::lock_guard<std::mutex> lock(handle->fps_mutex);
@@ -185,7 +185,7 @@ static fpsHandle imu_rx_fps;
 static fpsHandle slam_cloud_rx_fps;
 static fpsHandle slam_odom_rx_fps;
 static fpsHandle slam_odom_highfreq_rx_fps;
-
+// 继承控制接口进行实现-Implementation
 class RosNodeControlImpl : public RosNodeControlInterface {
     public:
         void setDtofSubframeODR(int interval) override {
@@ -217,13 +217,16 @@ class RosNodeControlImpl : public RosNodeControlInterface {
         int cloud_raw_confidence_threshold = 35;
     };
     
+// 静态限制可见范围 实例化
 static RosNodeControlImpl g_rosNodeControlImpl;
 
+// 返回接口
 RosNodeControlInterface* getRosNodeControl() {
     return &g_rosNodeControlImpl;
 }
 
 // Return resident memory (RSS) in **megabytes** for a given PID
+// 用于获取指定PID的驻留内存（RSS）大小，单位为MB
 double read_rss_mb(pid_t pid) {
     std::string path = "/proc/" + std::to_string(pid) + "/status";
     std::ifstream in(path);
@@ -239,7 +242,7 @@ double read_rss_mb(pid_t pid) {
     }
     return kb / 1024.0;               // convert to MB
 }
-
+// 用于获取指定PID的按比例分配的内存（PSS）大小，单位为MB
 double read_pss_mb(pid_t pid) {
     std::string path = "/proc/" + std::to_string(pid) + "/smaps_rollup";
     std::ifstream in(path);
@@ -257,6 +260,7 @@ double read_pss_mb(pid_t pid) {
 }
 
 // Recursively collect child PIDs of the given pid
+// 用于递归收集给定PID的子进程PID
 void collect_children(pid_t pid, std::vector<pid_t>& all) {
     std::string task_path = "/proc/" + std::to_string(pid) +
                             "/task/" + std::to_string(pid) + "/children";
@@ -269,10 +273,11 @@ void collect_children(pid_t pid, std::vector<pid_t>& all) {
 }
 
 void clear_all_queues();
-
+// 用于将标定文件转换为相机内参文件
 static bool convert_calib_to_cam_in_ex(const std::string& calib_path, const std::filesystem::path& out_path);
 
 // Signal handler for Ctrl+C
+// 用于处理Ctrl+C信号
 static void signal_handler(int signum) {
     if (signum == SIGINT || signum == SIGTERM) {
         #ifdef ROS2
@@ -351,6 +356,7 @@ static void signal_handler(int signum) {
 }
 
 // Custom parameter monitoring function
+// 用于监控自定义参数
 static void custom_parameter_monitor() {
     int last_save_map_val = -1;
     while (g_param_monitor_running && deviceConnected) {
@@ -430,6 +436,7 @@ static void custom_parameter_monitor() {
 }
 
 // Process command from file
+// 用于处理从文件读取的命令
 static void process_command_file() {
     if (!std::filesystem::exists(g_command_file_path)) {
         return;
@@ -510,6 +517,7 @@ static void process_command_file() {
 }
 
 // detect USB3.0
+// 判断USB3.0或更高版本
 bool isUsb3OrHigher(const std::string& vendorId, const std::string& productId) {
     std::string command = "lsusb -d " + vendorId + ":" + productId + " -v | grep 'bcdUSB'";
     
@@ -562,6 +570,7 @@ bool isUsb3OrHigher(const std::string& vendorId, const std::string& productId) {
     return version >= 3.0;
 }
 
+// 检查USB设备是否存在
 bool isUsbDevicePresent(const std::string& vendorId, const std::string& productId) {
     std::ifstream devicesList("/sys/bus/usb/devices");
     if (devicesList.is_open()) {
@@ -599,6 +608,7 @@ bool isUsbDevicePresent(const std::string& vendorId, const std::string& productI
     return false;
 }
 // Convert calib.yaml to cam_in_ex.txt
+// 用于将标定文件转换为相机内参文件
 static bool convert_calib_to_cam_in_ex(const std::string& calib_path, const std::filesystem::path& out_path) {
     try {
         if (calib_path.empty()) {
@@ -716,6 +726,7 @@ static bool convert_calib_to_cam_in_ex(const std::string& calib_path, const std:
 }
 
 // Get package share path
+// 用于获取包的共享目录路径
 std::string get_package_share_path(const std::string& package_name) {
 #ifdef ROS2
     try {
@@ -732,6 +743,7 @@ std::string get_package_share_path(const std::string& package_name) {
 #endif
 }
 
+// 用于获取包的源码目录路径
 std::string get_package_source_directory() {
     // 获取当前源文件的绝对路径
     std::filesystem::path current_file(__FILE__);
@@ -749,7 +761,7 @@ std::string get_package_source_directory() {
     return path.string();
 }
 
-
+// 用于获取包的路径
 std::string get_package_path(const std::string& package_name) {
     #ifdef ROS2
         return ament_index_cpp::get_package_share_directory(package_name);
@@ -759,6 +771,7 @@ std::string get_package_path(const std::string& package_name) {
 }
 
 // Clear all queues
+// 用于清空所有队列
 void clear_all_queues() {
     // Reset state variables
     g_latest_bgr.reset();
@@ -767,6 +780,7 @@ void clear_all_queues() {
 }
 
 // Lidar data callback
+// 用于处理激光雷达数据回调
 static void lidar_data_callback(const lidar_data_t *data, void *user_data)
 {
     // If device is not connected, ignore all data
@@ -1049,6 +1063,7 @@ static void lidar_data_callback(const lidar_data_t *data, void *user_data)
     }
 }
 
+// 激光雷达设备回调函数
 static void lidar_device_callback(const lidar_device_info_t* device, bool attach)
 {
     int type = LIDAR_MODE_SLAM;

@@ -48,6 +48,7 @@ limitations under the License.
 #include "polynomial_camera.hpp"
 #include "camera_pose_visualization.h"
 
+// 相机参数
 struct CameraParams {
     int width, height;
     double fx, fy, cx, cy, skew;
@@ -204,6 +205,7 @@ inline ros::Time make_aligned_stamp(uint64_t sensor_timestamp_ns
     return ns_to_ros_time(ts_ns);
 }
 
+// 控制接口
 class RosNodeControlInterface {
     public:
         virtual ~RosNodeControlInterface() = default;
@@ -215,9 +217,10 @@ class RosNodeControlInterface {
         virtual int cloudRawConfidenceThreshold() const = 0;
     };
     
+// 声明函数return回控制接口
 RosNodeControlInterface* getRosNodeControl();
 
-// Multi-sensor publisher class
+// 多传感器发布者
 class MultiSensorPublisher {
 public:
     #ifdef ROS2
@@ -1270,15 +1273,31 @@ void publishRgb(capture_Image_List_t *stream) {
                     {
                     geometry_msgs::msg::TransformStamped transformStamped;
                     transformStamped.header.stamp = msg.header.stamp;
-                    transformStamped.header.frame_id = "odom";
-                    transformStamped.child_frame_id = "map";
-                    transformStamped.transform.translation.x = msg.pose.pose.position.x;
-                    transformStamped.transform.translation.y = msg.pose.pose.position.y;
-                    transformStamped.transform.translation.z = msg.pose.pose.position.z;
-                    transformStamped.transform.rotation.x = msg.pose.pose.orientation.x;
-                    transformStamped.transform.rotation.y = msg.pose.pose.orientation.y;
-                    transformStamped.transform.rotation.z = msg.pose.pose.orientation.z;
-                    transformStamped.transform.rotation.w = msg.pose.pose.orientation.w;
+                    // Device stream provides odom->map. Navigation stack expects map->odom,
+                    // so publish the inverse transform here.
+                    tf2::Quaternion q_odom_map(
+                        msg.pose.pose.orientation.x,
+                        msg.pose.pose.orientation.y,
+                        msg.pose.pose.orientation.z,
+                        msg.pose.pose.orientation.w);
+                    q_odom_map.normalize();
+                    tf2::Vector3 t_odom_map(
+                        msg.pose.pose.position.x,
+                        msg.pose.pose.position.y,
+                        msg.pose.pose.position.z);
+                    tf2::Matrix3x3 R_odom_map(q_odom_map);
+                    tf2::Vector3 t_map_odom = -(R_odom_map.transpose() * t_odom_map);
+                    tf2::Quaternion q_map_odom = q_odom_map.inverse();
+
+                    transformStamped.header.frame_id = "map";
+                    transformStamped.child_frame_id = "odom";
+                    transformStamped.transform.translation.x = t_map_odom.x();
+                    transformStamped.transform.translation.y = t_map_odom.y();
+                    transformStamped.transform.translation.z = t_map_odom.z();
+                    transformStamped.transform.rotation.x = q_map_odom.x();
+                    transformStamped.transform.rotation.y = q_map_odom.y();
+                    transformStamped.transform.rotation.z = q_map_odom.z();
+                    transformStamped.transform.rotation.w = q_map_odom.w();
                     tf_broadcaster->sendTransform(transformStamped);
                     }
                     break;
@@ -1367,15 +1386,31 @@ void publishRgb(capture_Image_List_t *stream) {
                     {
                     geometry_msgs::TransformStamped transformStamped;
                     transformStamped.header.stamp = msg.header.stamp;
-                    transformStamped.header.frame_id = "odom";
-                    transformStamped.child_frame_id = "map";
-                    transformStamped.transform.translation.x = msg.pose.pose.position.x;
-                    transformStamped.transform.translation.y = msg.pose.pose.position.y;
-                    transformStamped.transform.translation.z = msg.pose.pose.position.z;
-                    transformStamped.transform.rotation.x = msg.pose.pose.orientation.x;
-                    transformStamped.transform.rotation.y = msg.pose.pose.orientation.y;
-                    transformStamped.transform.rotation.z = msg.pose.pose.orientation.z;
-                    transformStamped.transform.rotation.w = msg.pose.pose.orientation.w;
+                    // Device stream provides odom->map. Navigation stack expects map->odom,
+                    // so publish the inverse transform here.
+                    tf2::Quaternion q_odom_map(
+                        msg.pose.pose.orientation.x,
+                        msg.pose.pose.orientation.y,
+                        msg.pose.pose.orientation.z,
+                        msg.pose.pose.orientation.w);
+                    q_odom_map.normalize();
+                    tf2::Vector3 t_odom_map(
+                        msg.pose.pose.position.x,
+                        msg.pose.pose.position.y,
+                        msg.pose.pose.position.z);
+                    tf2::Matrix3x3 R_odom_map(q_odom_map);
+                    tf2::Vector3 t_map_odom = -(R_odom_map.transpose() * t_odom_map);
+                    tf2::Quaternion q_map_odom = q_odom_map.inverse();
+
+                    transformStamped.header.frame_id = "map";
+                    transformStamped.child_frame_id = "odom";
+                    transformStamped.transform.translation.x = t_map_odom.x();
+                    transformStamped.transform.translation.y = t_map_odom.y();
+                    transformStamped.transform.translation.z = t_map_odom.z();
+                    transformStamped.transform.rotation.x = q_map_odom.x();
+                    transformStamped.transform.rotation.y = q_map_odom.y();
+                    transformStamped.transform.rotation.z = q_map_odom.z();
+                    transformStamped.transform.rotation.w = q_map_odom.w();
                     tf_broadcaster->sendTransform(transformStamped);
                     }
                     break;
@@ -1664,6 +1699,7 @@ private:
     #endif
 };
 
+// 线程安全的键值参数控制器，支持注册键、读写值、回调触发。
 class CommandLineControl {
 public:
     using Callback = std::function<void(const std::string&, int)>;

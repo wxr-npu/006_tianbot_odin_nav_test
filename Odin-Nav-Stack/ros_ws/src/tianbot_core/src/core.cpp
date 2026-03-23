@@ -5,9 +5,11 @@
 
 void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
 {
+    // 协议解析状态机：跨回调保留状态，支持粘包/半包场景。
     static uint8_t state = 0;
     uint8_t *p = data;
     static vector<uint8_t> recv_msg;
+    // 剩余载荷长度（含 pack_type 两字节与数据区，不含包头/长度字段）。
     static uint32_t len;
     uint32_t j;
 
@@ -15,7 +17,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
     {
         switch (state)
         {
-        case 0:
+        case 0: // 等待包头低字节
             if (*p == (PROTOCOL_HEAD & 0xFF))
             {
                 recv_msg.clear();
@@ -26,7 +28,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             data_len--;
             break;
 
-        case 1:
+        case 1: // 等待包头高字节
             if (*p == ((PROTOCOL_HEAD >> 8) & 0xFF))
             {
                 recv_msg.push_back(((PROTOCOL_HEAD >> 8) & 0xFF));
@@ -40,7 +42,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             }
             break;
 
-        case 2: // len
+        case 2: // 读取长度低字节
             recv_msg.push_back(*p);
             len = *p;
             p++;
@@ -48,9 +50,10 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             state = 3;
             break;
 
-        case 3: // len
+        case 3: // 读取长度高字节
             recv_msg.push_back(*p);
             len += (*p) * 256;
+            // 异常长度保护，防止错误帧导致缓存无限增长。
             if (len > 1024 * 10)
             {
                 state = 0;
@@ -61,7 +64,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             state = 4;
             break;
 
-        case 4: // pack_type
+        case 4: // 读取 pack_type 低字节
             recv_msg.push_back(*p);
             p++;
             data_len--;
@@ -69,7 +72,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             state = 5;
             break;
 
-        case 5: // pack_type
+        case 5: // 读取 pack_type 高字节
             recv_msg.push_back(*p);
             p++;
             data_len--;
@@ -77,7 +80,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             state = 6;
             break;
 
-        case 6: //
+        case 6: // 读取剩余载荷数据
             if (len--)
             {
                 recv_msg.push_back(*p);
@@ -90,7 +93,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             }
             break;
 
-        case 7: {
+        case 7: { // 读取并校验 BCC
             int i;
             uint8_t bcc = 0;
             recv_msg.push_back(*p);
@@ -107,9 +110,11 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
             {
                 if (initDone_)
                 {
-                    tianbotDataProc(&recv_msg[0], recv_msg.size()); // process recv msg
+                    // 初始化完成后才交给具体机型处理。
+                    tianbotDataProc(&recv_msg[0], recv_msg.size());
                 }
-                communication_timer_.stop();                    // restart timer for communication timeout
+                // 收到有效帧后重置通信超时计时器。
+                communication_timer_.stop();
                 communication_timer_.start();
             }
             else
@@ -129,6 +134,7 @@ void TianbotCore::serialDataProc(uint8_t *data, unsigned int data_len)
 
 void TianbotCore::communicationErrorCallback(const ros::TimerEvent &)
 {
+    // 周期触发，节流打印以避免日志刷屏。
     ROS_ERROR_THROTTLE(5, "Communication with base error");
 }
 
@@ -137,6 +143,7 @@ void TianbotCore::heartCallback(const ros::TimerEvent &)
     vector<uint8_t> buf;
     uint16_t dummy = 0;
 
+    // 周期发送心跳，发送失败通常意味着串口异常。
     buildCmd(buf, PACK_TYPE_HEART_BEAT, (uint8_t *)&dummy, sizeof(dummy));
     if (serial_.send(&buf[0], buf.size()) != 0)
     {
@@ -146,6 +153,7 @@ void TianbotCore::heartCallback(const ros::TimerEvent &)
         nh_.param<int>("serial_baudrate", param_serial_baudrate, DEFAULT_SERIAL_BAUDRATE);
         heartbeat_timer_.stop();
         communication_timer_.stop();
+        // 阻塞重连直到成功，期间按节流频率提示设备断连。
         while (serial_.open(param_serial_port.c_str(), param_serial_baudrate, 0, 8, 1, 'N',
                             boost::bind(&TianbotCore::serialDataProc, this, _1, _2)) != true)
         {
@@ -161,6 +169,7 @@ void TianbotCore::heartCallback(const ros::TimerEvent &)
 void TianbotCore::debugCmdCallback(const std_msgs::String::ConstPtr &msg)
 {
     vector<uint8_t> buf;
+    // 话题命令直接透传给底盘调试通道。
     buildCmd(buf, PACK_TYPE_DEBUG, (uint8_t *)msg->data.c_str(), msg->data.length());
     serial_.send(&buf[0], buf.size());
 }
@@ -169,6 +178,7 @@ bool TianbotCore::debugCmdSrv(tianbot_core::DebugCmd::Request &req, tianbot_core
 {
     vector<uint8_t> buf;
     debugResultFlag_ = false;
+    // 默认等待约 200ms（循环中每次 sleep 1ms）。
     uint32_t count = 200;
     buildCmd(buf, PACK_TYPE_DEBUG, (uint8_t *)req.cmd.c_str(), req.cmd.length());
     serial_.send(&buf[0], buf.size());
@@ -179,12 +189,15 @@ bool TianbotCore::debugCmdSrv(tianbot_core::DebugCmd::Request &req, tianbot_core
     }
     else if (req.cmd == "param save" || req.cmd == "param reset")
     {
+        // 参数保存/重置耗时更长，延长等待窗口。
         count = 2000;
     }
     else if (req.cmd.find("set_") != req.cmd.npos) // adaptation for old racecar
     {
+        // 兼容旧车 set_* 命令，进一步延长等待时间。
         count = 3000;
     }
+    // 同步等待异步串口回包更新 debugResultFlag_。
     while (count-- && !debugResultFlag_)
     {
         ros::Duration(0.001).sleep();
@@ -202,6 +215,7 @@ bool TianbotCore::debugCmdSrv(tianbot_core::DebugCmd::Request &req, tianbot_core
 
 void TianbotCore::checkDevType(void)
 {
+    // 通过 "param get" 回包中的 base_type 字段确认设备型号。
     string type_keyword_list[] = {"base_type: ", "end"};
     string type;
     string dev_param;
@@ -258,6 +272,7 @@ void TianbotCore::checkDevType(void)
             nh_.param<std::string>("type", type, DEFAULT_TYPE);
             if (dev_type == "omni" || dev_type == "mecanum")
             {
+                // 历史兼容：mecanum 归一到 omni 配置。
                 dev_type = "omni";
             }
             if (type == dev_type)
@@ -278,6 +293,7 @@ TianbotCore::TianbotCore(ros::NodeHandle *nh) : nh_(*nh), initDone_(false)
 {
     std::string param_serial_port;
     int32_t param_serial_baudrate;
+    // 读取串口参数并初始化 ROS 通信接口。
     nh_.param<std::string>("serial_port", param_serial_port, DEFAULT_SERIAL_DEVICE);
     nh_.param<int>("serial_baudrate", param_serial_baudrate, DEFAULT_SERIAL_BAUDRATE);
     debug_result_pub_ = nh_.advertise<std_msgs::String>("debug_result", 1);
@@ -287,6 +303,7 @@ TianbotCore::TianbotCore(ros::NodeHandle *nh) : nh_(*nh), initDone_(false)
     communication_timer_ = nh_.createTimer(ros::Duration(0.2), &TianbotCore::communicationErrorCallback, this);
     heartbeat_timer_.stop();
     communication_timer_.stop();
+    // 启动阶段持续尝试连接串口。
     while (serial_.open(param_serial_port.c_str(), param_serial_baudrate, 0, 8, 1, 'N',
                         boost::bind(&TianbotCore::serialDataProc, this, _1, _2)) != true)
     {

@@ -37,23 +37,33 @@
 #include "boost/function.hpp"
 
 using namespace boost;
+// 串口接收回调：参数为接收缓冲区及有效长度。
 typedef function<void(uint8_t *data, unsigned int data_len)> serial_recv_cb;
 
 class Serial
 {
 public:
+    // 打开并配置串口，同时注册接收回调并启动接收线程。
     bool open(const char *device, int rate, int flow_ctrl, int databits,
               int stopbits, int parity, serial_recv_cb cb);
+    // 发送指定长度数据，返回 0 表示成功。
     int send(uint8_t *data, int len);
+    // 关闭串口并停止接收线程。
     void close(void);
 
 private:
+    // 配置串口参数（波特率/流控/数据位/停止位/校验位）。
     bool config(int speed, int flow_ctrl, int databits, int stopbits,
                 int parity);
+    // 后台接收线程句柄。
     pthread_t recv_thread_;
+    // 接收线程入口函数。
     static void *serial_recv(void *p);
+    // 运行标志：1 运行，0 停止。
     int running_;
+    // 上层注册的接收回调。
     serial_recv_cb recv_cb_;
+    // 串口文件描述符。
     int fd_;
 };
 

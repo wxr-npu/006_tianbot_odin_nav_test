@@ -39,7 +39,36 @@ from visualization_msgs.msg import MarkerArray, Marker
 from sensor_msgs.msg import LaserScan, PointCloud2
 import tf
 import sensor_msgs.point_cloud2 as pc2
+'''
 
+/scan
+/initial_path
+/waypoints
+/neupan/goal
+
+
+/cmd_vel
+/neupan_plan
+/neupan_ref_state
+/neupan_initial_path
+/dune_point_markers
+/nrmp_point_markers
+/robot_marker
+/neupan/arrive
+
+
+
+/neupan/p_u
+/neupan/q_s
+
+
+/rosout
+/rosout_agg
+/tf
+/tf_static
+
+
+'''
 
 class neupan_core:
     def __init__(self) -> None:

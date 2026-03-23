@@ -39,9 +39,13 @@ MapPlanner::MapPlanner(ros::NodeHandle& nh, ros::NodeHandle& private_nh)
     : nh_(nh),
       private_nh_(private_nh),
       tf_listener_(tf_buffer_) {
+// 这个参数是膨胀半径
   private_nh_.param("inflation_radius", inflation_radius_, inflation_radius_);
+  // 这个参数是障碍物阈值
   private_nh_.param("obstacle_threshold", obstacle_threshold_, obstacle_threshold_);
+  //这个参数是是否发布路径--控制服务规划成功后是否发布 initial_path 话题
   private_nh_.param("publish_path", publish_path_, publish_path_);
+  //这个参数是规划服务名称
   private_nh_.param("service_name", plan_service_name_, plan_service_name_);
   path_pub_ = nh_.advertise<nav_msgs::Path>("initial_path", 1, true);
   inflated_map_pub_ = nh_.advertise<nav_msgs::OccupancyGrid>("inflated_map", 1, true);
