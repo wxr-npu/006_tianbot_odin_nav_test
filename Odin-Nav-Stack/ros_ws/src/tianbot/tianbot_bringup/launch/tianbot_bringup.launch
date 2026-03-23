@@ -15,6 +15,9 @@
     <!-- odin驱动 -->
     <include file="$(find odin_ros_driver)/launch_ROS1/odin1_ros1.launch" />
 
+    <!-- mapserver以及全局规划器 -->
+    <include file="$(find map_planner)/launch/whole.launch" />
+
 
     <!-- navigation_planner -->
     <!-- <include file="$(find navigation_planner)/launch/navigation_planner.launch" /> -->

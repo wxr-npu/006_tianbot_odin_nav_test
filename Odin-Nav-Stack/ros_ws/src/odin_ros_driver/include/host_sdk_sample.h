@@ -1411,6 +1411,13 @@ void publishRgb(capture_Image_List_t *stream) {
                     transformStamped.transform.rotation.y = q_map_odom.y();
                     transformStamped.transform.rotation.z = q_map_odom.z();
                     transformStamped.transform.rotation.w = q_map_odom.w();
+                    // transformStamped.transform.translation.x = msg.pose.pose.position.x;
+                    // transformStamped.transform.translation.y = msg.pose.pose.position.y;
+                    // transformStamped.transform.translation.z = msg.pose.pose.position.z;
+                    // transformStamped.transform.rotation.x = msg.pose.pose.orientation.x;
+                    // transformStamped.transform.rotation.y = msg.pose.pose.orientation.y;
+                    // transformStamped.transform.rotation.z = msg.pose.pose.orientation.z;
+                    // transformStamped.transform.rotation.w = msg.pose.pose.orientation.w;
                     tf_broadcaster->sendTransform(transformStamped);
                     }
                     break;
