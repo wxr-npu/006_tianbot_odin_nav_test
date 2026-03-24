@@ -46,31 +46,7 @@ pip install -e NeuPAN
 
 注意：实操中遇到过 mamba 段错误，最终采用“最小可运行路径”（Python 3.10 + pip 关键依赖 + pip editable）成功跑通。
 
-### 2.5 编译 ROS 工作空间
 
-系统 ROS 编译：
-
-```bash
-cd ros_ws
-source /opt/ros/${ROS_DISTRO}/setup.bash
-catkin_make -DCMAKE_BUILD_TYPE=Release
-```
-
-Conda ROS 编译：
-
-```bash
-mamba activate neupan
-mamba install -c conda-forge -c robostack-noetic \
-	ros-noetic-pcl-ros \
-	ros-noetic-compressed-image-transport \
-	ros-noetic-compressed-depth-image-transport \
-	ros-noetic-image-transport
-
-cd ros_ws
-catkin_make -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DPCL_VISUALIZATION=OFF -DQT_HOST_PATH=$CONDA_PREFIX
-```
-
-目的：编译 C++ 节点与消息接口，生成 devel 环境。
 
 ### 2.6 设置 Odin USB 规则
 
@@ -111,8 +87,8 @@ sudo udevadm trigger
 
 文件：
 
-1. ros_ws/src/tianbot/tianbot_bringup/launch/tianbot_bringup_odin.launch
-2. ros_ws/src/map_planner/launch/whole.launch
+1. roslaunch tianbot_bringup  tianbot_bringup_odin.launch
+
 
 核心思路：
 
@@ -144,10 +120,9 @@ sudo udevadm trigger
 
 ```bash
 cd NeuPAN/example/dune_train
-python dune_train_*.py
+python dune_train_diff.py
 ```
 
-将 * 替换为底盘类型对应脚本（如 diff / acker 等）。
 
 ### 4.2 训练关键点
 
@@ -178,11 +153,7 @@ source ros_ws/devel/setup.bash
 roslaunch tianbot_bringup tianbot_bringup_odin.launch
 ```
 
-如果底盘是差速，建议显式指定：
 
-```bash
-roslaunch tianbot_bringup tianbot_bringup_odin.launch base:=tianbot_diff
-```
 
 ### 5.3 启动 NeuPAN
 
@@ -225,11 +196,11 @@ python NeuPAN/neupan/ros/neupan_ros.py
 1. map -> odom -> odin1_base_link
 2. odin1_base_link -> odin1_lidar_link -> odin1_camera_link
 
-原则：动态 TF 尽量单源发布，避免重复发布同一父子关系。
+
 
 ---
 
-## 7. 问题与解决方法（按本次真实过程）
+## 7. 问题与解决方法
 
 ### 问题 1：启动后等待 neupan initial path
 
@@ -296,24 +267,7 @@ python NeuPAN/neupan/ros/neupan_ros.py
 1. 修复/补齐对应 XML。
 2. 刷新 ROS 索引后复测。
 
-### 问题 6：有规划耗时日志但机器人不动（本次关键）
 
-现象：
-
-1. neupan planning time 正常。
-2. /cmd_vel 持续非零。
-3. /base 正在订阅 /cmd_vel。
-
-结论：
-
-1. 软件链路正常，问题在执行层。
-2. 最终根因为底盘开关/使能状态未打开。
-
-经验：
-
-1. 当 cmd_vel 非零且订阅正常仍不动，优先检查硬件使能和急停。
-
----
 
 ## 8. 建议固定排障命令清单
 
@@ -334,10 +288,5 @@ rosrun tf view_frames
 
 ---
 
-## 9. 最终建议（长期维护）
 
-1. 将启动入口固定为 tianbot_bringup_odin.launch，减少多 launch 混用。
-2. 统一使用 odin1_base_link 作为导航基座帧。
-3. 在每次上电后先跑“5 条排障命令”，再下发目标。
-4. 对硬件开关、急停、串口连接做开机前检查清单。
 

@@ -73,9 +73,11 @@ register_keys:
   showpath: 0             # 0: off; 1: on
   showcamerapose: 0       # 0: off; 1: on
   
-  custom_map_mode: 2      # 0: Odometry mode 1: SLAM mode 2: Relocalization mode
+  custom_map_mode: 2     # 0: Odometry mode 1: SLAM mode 2: Relocalization mode
   custom_init_pos: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-  relocalization_map_abs_path: "/home/tianbot/001_test_odin_nav/Odin-Nav-Stack/ros_ws/src/odin_ros_driver/map/office/map_20260225_152307.bin" # must be set for Relocalization mode or will fail
+  # relocalization_map_abs_path: "/home/tianbot/001_test_odin_nav/Odin-Nav-Stack/ros_ws/src/odin_ros_driver/map/20260324_140933/map_20260324_141155.bin" # must be set for Relocalization mode or will fail
+  relocalization_map_abs_path: ""
+
 
   # To get the mapping result file, please use the set_param.sh script provided: "./set_param.sh save_map 1"
   mapping_result_dest_dir: "" # "": if not specified, save to default location of {ws}/src/odin_ros_driver/map/{driver_start_time}/

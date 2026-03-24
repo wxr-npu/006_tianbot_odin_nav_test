@@ -3,7 +3,7 @@
   <!-- <include file="$(find odin_ros_driver)/launch/odin1_ros1.launch" /> -->
 
   <arg name="map_topic" default="/map" />
-  <arg name="map_file_name" default="001test" />
+  <arg name="map_file_name" default="awesome_map" />
   <arg name="goal_topic" default="/move_base_simple/goal" />
   <arg name="path_topic" default="/initial_path" />
   <arg name="service_name" default="/map_planner/plan" />

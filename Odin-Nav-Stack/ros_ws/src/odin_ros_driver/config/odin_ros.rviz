@@ -241,7 +241,7 @@ Visualization Manager:
           Color: 255; 255; 255
           Color Transformer: RGB8
           Decay Time: 0
-          Enabled: false
+          Enabled: true
           Invert Rainbow: false
           Max Color: 255; 255; 255
           Min Color: 0; 0; 0
@@ -256,7 +256,7 @@ Visualization Manager:
           Unreliable: false
           Use Fixed Frame: true
           Use rainbow: true
-          Value: false
+          Value: true
         - Alpha: 0.10000000149011612
           Autocompute Intensity Bounds: true
           Autocompute Value Bounds:
@@ -346,11 +346,7 @@ Visualization Manager:
       Frame Timeout: 15
       Frames:
         All Enabled: true
-        map:
-          Value: true
         odin1_base_link:
-          Value: true
-        odin1_lidar_link:
           Value: true
         odom:
           Value: true
@@ -361,11 +357,9 @@ Visualization Manager:
       Show Axes: true
       Show Names: true
       Tree:
-        map:
-          odom:
-            odin1_base_link:
-              odin1_lidar_link:
-                {}
+        odom:
+          odin1_base_link:
+            {}
       Update Interval: 0
       Value: true
     - Alpha: 1
@@ -444,7 +438,7 @@ Visualization Manager:
   Global Options:
     Background Color: 48; 48; 48
     Default Light: true
-    Fixed Frame: map
+    Fixed Frame: odom
     Frame Rate: 30
   Name: root
   Tools:
@@ -468,7 +462,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 12.195558547973633
+      Distance: 2.63023042678833
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -476,17 +470,17 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: -0.3290133476257324
-        Y: 1.2917613983154297
-        Z: -0.49009138345718384
+        X: 0.8372027277946472
+        Y: 0.4501066505908966
+        Z: -0.5267135500907898
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.9003980755805969
+      Pitch: 0.35539814829826355
       Target Frame: odom
-      Yaw: 1.3003981113433838
+      Yaw: 3.8653981685638428
     Saved: ~
 Window Geometry:
   Displays:

@@ -1,34 +1,29 @@
 <?xml version="1.0"?>
 
 <launch>
-  <arg name="base" default="tianbot_omni" />
-  <arg name="robot_name" default="/" />
-  <arg name="serial_port" default="/dev/ttyUSB0" />
-  <arg name="serial_baudrate" default="115200" />
-  <arg name="map_file_name" default="001test" />
-  <arg name="base_frame" default="odin1_base_link" />
-  <arg name="odom_frame" default="odom" />
-  <arg name="imu_frame" default="imu_link" />
-  <arg name="publish_tf" default="false" />
-  <arg name="inflation_radius" default="0.25" />
-  <arg name="goal_tolerance" default="0.6" />
+    <!-- <include file="$(find tianbot_description)/launch/description.launch" /> -->
+        <include file="$(find tianbot_bringup)/launch/base.launch" >
+            <!-- 避免额外发布 odom->base_footprint/base_link，使用 Odin 驱动的 odom->odin1_base_link -->
+            <arg name="base_frame" value="odin1_base_link"/>
+            <arg name="publish_tf" value="false"/>
+        </include>
+    <!-- <include file="$(find tianbot_bringup)/launch/lidar.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/rgbd_camera.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/usb_cam.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/gps.launch" /> -->
+    <!-- <include file="$(find tianbot_bringup)/launch/led.launch" />1 -->
+    <!-- odin驱动 -->
+    <include file="$(find odin_ros_driver)/launch_ROS1/odin1_ros1.launch" />
 
-  <include file="$(find tianbot_bringup)/launch/base.launch">
-    <arg name="base" value="$(arg base)" />
-    <arg name="robot_name" value="$(arg robot_name)" />
-    <arg name="serial_port" value="$(arg serial_port)" />
-    <arg name="serial_baudrate" value="$(arg serial_baudrate)" />
-    <arg name="base_frame" value="$(arg base_frame)" />
-    <arg name="odom_frame" value="$(arg odom_frame)" />
-    <arg name="imu_frame" value="$(arg imu_frame)" />
-    <arg name="publish_tf" value="$(arg publish_tf)" />
-  </include>
+    <!-- mapserver以及全局规划器 配合neupan局部规划器使用-->
+    <include file="$(find map_planner)/launch/whole.launch" />
 
-  <include file="$(find odin_ros_driver)/launch_ROS1/odin1_ros1.launch" />
 
-  <include file="$(find map_planner)/launch/whole.launch">
-    <arg name="map_file_name" value="$(arg map_file_name)" />
-    <arg name="inflation_radius" value="$(arg inflation_radius)" />
-    <arg name="goal_tolerance" value="$(arg goal_tolerance)" />
-  </include>
+    
+
+
+    <!-- navigation_planner -->
+    <!-- <include file="$(find navigation_planner)/launch/navigation_planner.launch" /> -->
+
+
 </launch>
